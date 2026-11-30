@@ -340,7 +340,7 @@ pages.expenses = async () => {
   </div>
   ${groups.map(g => `<section class="day-group">
     <div class="day-head"><b>${bnDate(g.date)}</b><span>${money(total(g.rows))} ${C}</span></div>
-    <ul class="tx-list">${g.rows.map(r => { const c = cats.find(x => x.id === r.category_id); const mine = isAdmin() || r.user_id === ME.id; return `<li class="tx">
+    <ul class="tx-list">${g.rows.map(r => { const c = cats.find(x => x.id === r.category_id); const mine = isAdmin(); return `<li class="tx">
       <span class="r-ico" style="--c:${catColor(cats, r.category_id)}">${h(catIcon(c || r.category))}</span>
       <div class="r-mid"><b>${h(r.description || catName(r))}</b><span>${h(catName(r))} · ${h(userName(r))}</span></div>
       <div class="tx-right"><b class="r-amt">${money(r.amount)}</b>
@@ -381,11 +381,11 @@ pages.expenses = async () => {
 
 pages.form = async (id) => {
   const [cats, old] = await Promise.all([api.categories(), id ? api.expense(id) : null]);
-  if (id && (!old || !(isAdmin() || old.user_id === ME.id))) { flash('err', 'আপনি শুধু নিজের খরচ এডিট করতে পারবেন।'); return go('#/expenses'); }
+  if (id && (!old || !isAdmin())) { flash('err', 'খরচ এডিট শুধু এডমিন করতে পারবেন। ভুল হলে এডমিনকে জানান।'); return go('#/expenses'); }
   const e = old || { expense_date: today(), amount: '', description: '', category_id: '' };
   const usable = cats.filter(c => c.active || c.id === e.category_id);
   $app.innerHTML = `<div class="form-wrap">
-    ${pageHead(id ? 'খরচ এডিট করুন' : 'নতুন খরচ', id ? 'তথ্য বদলে সেভ করুন' : 'খাত বেছে নিয়ে টাকার পরিমাণ লিখুন')}
+    ${pageHead(id ? 'খরচ এডিট করুন' : 'নতুন খরচ', id ? 'তথ্য বদলে সেভ করুন' : isAdmin() ? 'খাত বেছে নিয়ে টাকার পরিমাণ লিখুন' : 'ভালো করে দেখে সেভ করুন · সেভের পর বদলাতে এডমিনকে জানাতে হবে')}
     ${flashHtml()}<div id="err"></div>
     <form id="f" class="stack">
       <div class="amount-box"><span>টাকার পরিমাণ</span>
