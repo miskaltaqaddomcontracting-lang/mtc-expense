@@ -3,9 +3,9 @@
  *
  * এটি আপনার নিজের Google অ্যাকাউন্টে চলে (script.google.com)। দুটি কাজ করে:
  *
- * ১) দৈনিক খরচের ফাইল — প্রতিদিন রাত ১১:৩০-এর দিকে সেদিনের সব খরচ একটি Google Sheet-এ
- *    তারিখের নামে Drive-এ সেভ করে:  MTC খরচ / 2026-11 / MTC খরচ 2026-11-28
- *    আর একই ফাইল Excel হিসেবে আপনার জিমেইলে পাঠায় (EMAIL_DAILY = no দিলে পাঠাবে না)।
+ * ১) দৈনিক খরচের PDF — প্রতিদিন রাত ১২টার পর সেদিনের সব খরচের PDF
+ *    তারিখের নামে Drive-এ সেভ করে:  MTC খরচ / 2026-11 / MTC খরচ 2026-11-28.pdf
+ *    আর একই PDF আপনার জিমেইলে পাঠায় (EMAIL_DAILY = no দিলে পাঠাবে না)।
  *
  * ২) সাপ্তাহিক পূর্ণ ব্যাকআপ — প্রতি শুক্রবার সব খরচের CSV ও পুরো ডাটার JSON
  *    Drive-এর "MTC খরচ / Backup" ফোল্ডারে রাখে ও জিমেইলে পাঠায়।
@@ -107,8 +107,8 @@ function makeDailyFile_(date) {
 
   var folder = folder_([ROOT_FOLDER, date.slice(0, 7)]);
   var title = 'MTC খরচ ' + date;
-  // একই দিনের পুরোনো ফাইল থাকলে সরিয়ে নতুনটা রাখে
-  var old = folder.getFilesByName(title);
+  // একই দিনের পুরোনো PDF থাকলে সরিয়ে নতুনটা রাখে
+  var old = folder.getFilesByName(title + '.pdf');
   while (old.hasNext()) old.next().setTrashed(true);
 
   var ss = SpreadsheetApp.create(title);
@@ -143,19 +143,23 @@ function makeDailyFile_(date) {
   s2.getRange('B:B').setNumberFormat('#,##0.00'); s2.getRange('E:E').setNumberFormat('#,##0.00');
   s2.setColumnWidth(1, 200); s2.setColumnWidth(4, 160);
   SpreadsheetApp.flush();
-  DriveApp.getFileById(ss.getId()).moveTo(folder);
+
+  // Sheet থেকে A4 সাইজের PDF বানিয়ে Drive-এ রাখা; সাময়িক Sheet-টা মুছে দেওয়া
+  var pdf = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + ss.getId() +
+    '/export?format=pdf&size=A4&portrait=true&fitw=true&gridlines=false&sheetnames=true&printtitle=false&pagenum=CENTER', {
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }
+  }).getBlob().setName(title + '.pdf');
+  var pdfFile = folder.createFile(pdf);
+  DriveApp.getFileById(ss.getId()).setTrashed(true);
 
   if (String(p.EMAIL_DAILY || '').toLowerCase() !== 'no') {
-    var xlsx = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + ss.getId() + '/export?format=xlsx', {
-      headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }
-    }).getBlob().setName(title + '.xlsx');
     MailApp.sendEmail({
       to: sendTo_(p),
       subject: title + ' — মোট ' + total.toFixed(2) + ' ' + CURRENCY,
       body: 'তারিখ: ' + date + '\nমোট এন্ট্রি: ' + rows.length + '\nমোট খরচ: ' + total.toFixed(2) + ' ' + CURRENCY +
-        '\n\nফাইলটি আপনার Google Drive-এ আছে: ' + ROOT_FOLDER + ' / ' + date.slice(0, 7) + ' / ' + title +
-        '\n' + ss.getUrl(),
-      attachments: [xlsx]
+        '\n\nPDF ফাইলটি আপনার Google Drive-এ আছে: ' + ROOT_FOLDER + ' / ' + date.slice(0, 7) + ' / ' + title + '.pdf' +
+        '\n' + pdfFile.getUrl(),
+      attachments: [pdf]
     });
   }
 }
@@ -200,10 +204,10 @@ function runBackup() {
   });
 }
 
-/** একবার Run করুন: প্রতিদিন রাত ১১:৩০-এর দিকে দৈনিক ফাইল, আর প্রতি শুক্রবার পূর্ণ ব্যাকআপ চালু হবে */
+/** একবার Run করুন: প্রতিদিন রাত ১২টার পর (১২:০০–১২:৩০) আগের দিনের PDF, আর প্রতি শুক্রবার পূর্ণ ব্যাকআপ চালু হবে */
 function setupAutomatic() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('dailyReport').timeBased().everyDays(1).atHour(23).nearMinute(30).inTimezone(TZ).create();
+  ScriptApp.newTrigger('dailyReport').timeBased().everyDays(1).atHour(0).nearMinute(10).inTimezone(TZ).create();
   ScriptApp.newTrigger('runBackup').timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(22).inTimezone(TZ).create();
 }
 
