@@ -3,7 +3,7 @@
 // নোটিফিকেশনের লেখা বদলাতে নিচের MESSAGE বদলান। {name} = সদস্যের নাম।
 const TITLE = 'MTC খরচ হিসাব';
 const MESSAGE = 'শুভ রাত্রী {name}, আজকে খরচ আমাকে দিয়েছেন তো। ভেবে দেখুন কোনটি বাদ পড়লে দ্রুত তুলে দিন।';
-const SEND_AT = '23:00';          // সৌদি সময়
+const SEND_AT = '22:00';          // সৌদি সময়
 const TIMEZONE = 'Asia/Riyadh';
 
 const fs = require('fs'), path = require('path');

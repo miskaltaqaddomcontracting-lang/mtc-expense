@@ -890,13 +890,13 @@ async function bindPushCard() {
   const st = document.getElementById('push-st'), btn = document.getElementById('push-btn');
   if (!st) return;
   const on = !!(await PUSH.current().catch(() => null)) && Notification.permission === 'granted';
-  st.textContent = on ? 'চালু আছে · প্রতিদিন রাত ১১টায়' : 'বন্ধ · চালু করলে প্রতিদিন রাত ১১টায় মনে করিয়ে দেবে';
+  st.textContent = on ? 'চালু আছে · প্রতিদিন রাত ১০টায়' : 'বন্ধ · চালু করলে প্রতিদিন রাত ১০টায় মনে করিয়ে দেবে';
   btn.textContent = on ? 'বন্ধ করুন' : 'চালু করুন';
   btn.className = 'btn sm' + (on ? ' ghost' : '');
   btn.disabled = false;
   btn.onclick = async () => {
     btn.disabled = true;
-    try { on ? await PUSH.disable() : await PUSH.enable(); flash('ok', on ? 'রিমাইন্ডার বন্ধ করা হয়েছে।' : 'রিমাইন্ডার চালু হয়েছে। প্রতিদিন রাত ১১টায় নোটিফিকেশন আসবে।'); }
+    try { on ? await PUSH.disable() : await PUSH.enable(); flash('ok', on ? 'রিমাইন্ডার বন্ধ করা হয়েছে।' : 'রিমাইন্ডার চালু হয়েছে। প্রতিদিন রাত ১০টায় নোটিফিকেশন আসবে।'); }
     catch (e) { flash('err', errText(e)); }
     render();
   };
