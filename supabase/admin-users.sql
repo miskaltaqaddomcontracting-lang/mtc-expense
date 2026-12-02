@@ -25,7 +25,7 @@ begin
   if not public.is_admin() then raise exception 'শুধু এডমিন এটা করতে পারবেন'; end if;
   if v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'সঠিক ইমেইল/ইউজারনেম দিন'; end if;
   if length(coalesce(p_password, '')) < 6 then raise exception 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে'; end if;
-  if p_role not in ('admin', 'member') then raise exception 'ভুল ভূমিকা'; end if;
+  if p_role not in ('admin', 'member', 'viewer') then raise exception 'ভুল ভূমিকা'; end if;
   if exists (select 1 from auth.users where lower(email) = v_email) then raise exception 'এই ইউজারনেম/ইমেইল আগে থেকেই আছে'; end if;
 
   insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -65,5 +65,21 @@ revoke all on function public.admin_set_password(uuid, text) from public, anon;
 grant execute on function public.admin_list_users() to authenticated;
 grant execute on function public.admin_create_user(text, text, text, text) to authenticated;
 grant execute on function public.admin_set_password(uuid, text) to authenticated;
+
+-- ---------- ভিউয়ার (Viewer): শুধু দেখতে পারবে, খরচ যোগ/এডিট/মোছা কিছুই না ----------
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'member', 'viewer'));
+
+-- খরচ যোগ করতে পারবে শুধু সক্রিয় এডমিন ও সদস্য (ভিউয়ার না)
+create or replace function public.can_add_expense() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and active and role in ('admin', 'member'))
+$$;
+drop policy if exists "expenses insert" on public.expenses;
+create policy "expenses insert" on public.expenses for insert to authenticated
+  with check (public.can_add_expense() and user_id = auth.uid());
+drop policy if exists "receipts upload" on storage.objects;
+create policy "receipts upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'receipts' and public.can_add_expense() and (storage.foldername(name))[1] = auth.uid()::text);
 
 notify pgrst, 'reload schema';

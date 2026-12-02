@@ -15,6 +15,10 @@ const isMonth = s => /^\d{4}-\d{2}$/.test(s || '');
 const daysInMonth = m => new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
 const total = rows => rows.reduce((s, r) => s + Number(r.amount), 0);
 const isAdmin = () => ME && ME.role === 'admin';
+const isViewer = () => ME && ME.role === 'viewer'; // ভিউয়ার: শুধু দেখতে পারে
+const roleName = r => r === 'admin' ? 'এডমিন' : r === 'viewer' ? 'ভিউয়ার' : 'সদস্য';
+const roleOptions = sel => [['member', 'সদস্য'], ['viewer', 'ভিউয়ার (শুধু দেখবে)'], ['admin', 'এডমিন']]
+  .map(([v, t]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join('');
 const sumBy = (rows, fn) => {
   const m = new Map();
   rows.forEach(r => m.set(fn(r), (m.get(fn(r)) || 0) + Number(r.amount)));
@@ -210,7 +214,7 @@ pages.dashboard = async () => {
         <div class="hero-v">${money(monthTotal)} <small>${C}</small></div>
         ${mChange === null ? '' : `<span class="chip ${mChange > 0 ? 'up' : 'down'}">${mChange > 0 ? '↑' : '↓'} ${Math.abs(mChange)}% আগের মাসের তুলনায়</span>`}
       </div>
-      <a class="hero-add" href="#/new" aria-label="খরচ যোগ করুন">＋</a>
+      ${isViewer() ? '' : '<a class="hero-add" href="#/new" aria-label="খরচ যোগ করুন">＋</a>'}
     </div>
     ${sparkline(daily, lastDay)}
     <div class="hero-stats">
@@ -314,7 +318,7 @@ pages.expenses = async () => {
   const base = { date: f.date, month: f.date ? '' : f.month, category: f.categoryId, user: f.userId, q: f.q };
 
   $app.innerHTML = `${flashHtml()}
-  ${pageHead('সব খরচ', 'খাত, সদস্য বা সময় দিয়ে খুঁজুন', '<a class="btn" href="#/new">＋ খরচ যোগ</a>')}
+  ${pageHead('সব খরচ', 'খাত, সদস্য বা সময় দিয়ে খুঁজুন', isViewer() ? '' : '<a class="btn" href="#/new">＋ খরচ যোগ</a>')}
   <form id="srch" class="search-box" role="search">
     <span>🔍</span><input name="q" type="search" value="${h(f.q)}" placeholder="খুঁজুন: যেমন সিমেন্ট, ডিজেল, ট্যাক্সি…" enterkeyhint="search" autocomplete="off">
     ${f.q ? `<a class="clr" href="${qs({ ...base, q: '' })}" aria-label="মুছুন">×</a>` : ''}
@@ -349,7 +353,7 @@ pages.expenses = async () => {
           ${mine ? `<a class="ia" href="#/edit/${r.id}" title="এডিট">✏️</a><button class="ia" data-del="${r.id}" title="মুছুন">🗑️</button>` : ''}
         </div></div></li>`; }).join('')}</ul></section>`).join('')
     || (f.q ? `<div class="empty"><span>🔍</span><b>"${h(f.q)}" লিখে কোনো খরচ পাওয়া যায়নি</b><a class="btn ghost" href="${qs({ ...base, q: '' })}">খোঁজা বন্ধ করুন</a></div>`
-          : `<div class="empty"><span>🗂️</span><b>এই সময়ে কোনো খরচ নেই</b><a class="btn" href="#/new">＋ খরচ যোগ করুন</a></div>`)}`;
+          : `<div class="empty"><span>🗂️</span><b>এই সময়ে কোনো খরচ নেই</b>${isViewer() ? '' : '<a class="btn" href="#/new">＋ খরচ যোগ করুন</a>'}</div>`)}`;
   document.getElementById('srch').onsubmit = ev => {
     ev.preventDefault();
     const v = new FormData(ev.target).get('q').trim();
@@ -621,7 +625,7 @@ async function makeFullBackup(withReceipts, progress) {
   categories.forEach(c => ct.addRow({ ...c, active: c.active ? 'হ্যাঁ' : 'না' })); hdr(ct);
   const mb = wb.addWorksheet('Members');
   mb.columns = [{ header: 'নাম', key: 'name', width: 24 }, { header: 'লগইন', key: 'login', width: 30 }, { header: 'ভূমিকা', key: 'role', width: 10 }, { header: 'সক্রিয়', key: 'active', width: 10 }];
-  profiles.forEach(p => mb.addRow({ name: p.full_name, login: emailBy[p.id] || '', role: p.role === 'admin' ? 'এডমিন' : 'সদস্য', active: p.active ? 'হ্যাঁ' : 'না' })); hdr(mb);
+  profiles.forEach(p => mb.addRow({ name: p.full_name, login: emailBy[p.id] || '', role: roleName(p.role), active: p.active ? 'হ্যাঁ' : 'না' })); hdr(mb);
   zip.file(`MTC-all-expenses-${stamp}.xlsx`, await wb.xlsx.writeBuffer());
 
   let got = 0, failed = 0;
@@ -694,7 +698,7 @@ pages.members = async () => {
       <label class="field"><span>নাম</span><input name="full_name" required placeholder="যেমন: রহিম উদ্দিন"></label>
       <label class="field"><span>ইউজারনেম</span><input name="login" required autocomplete="off" autocapitalize="none" placeholder="যেমন: rahim"></label>
       <label class="field"><span>পাসওয়ার্ড</span><input name="password" required minlength="6" autocomplete="new-password" placeholder="কমপক্ষে ৬ অক্ষর"></label>
-      <label class="field"><span>ভূমিকা</span><select name="role"><option value="member">সদস্য</option><option value="admin">এডমিন</option></select></label>
+      <label class="field"><span>ভূমিকা</span><select name="role">${roleOptions('member')}</select></label>
       <button class="btn" ${dis}>যোগ করুন</button>
       <p class="muted small full">ইউজারনেম ইংরেজি ছোট অক্ষরে, ফাঁকা জায়গা ছাড়া। চাইলে পুরো ইমেইলও দিতে পারেন।</p>
     </form>
@@ -703,9 +707,9 @@ pages.members = async () => {
     <div class="m-top"><span class="avatar lg">${h((u.full_name || '?').trim().charAt(0))}</span>
       <div class="m-id"><input name="full_name" value="${h(u.full_name)}" aria-label="নাম">
         <small>@${h(shortLogin(em?.email)) || '—'} ${em && !em.last_sign_in_at ? '· <i>এখনো লগইন করেননি</i>' : ''}</small></div>
-      <span class="badge ${u.role === 'admin' ? 'admin' : ''}">${u.role === 'admin' ? 'এডমিন' : 'সদস্য'}</span></div>
+      <span class="badge ${u.role === 'admin' ? 'admin' : u.role === 'viewer' ? 'viewer' : ''}">${roleName(u.role)}</span></div>
     <div class="m-row">
-      <label class="field inline"><span>ভূমিকা</span><select name="role" ${me ? 'disabled' : ''}><option value="member">সদস্য</option><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>এডমিন</option></select></label>
+      <label class="field inline"><span>ভূমিকা</span><select name="role" ${me ? 'disabled' : ''}>${roleOptions(u.role)}</select></label>
       <div class="sw-wrap"><span>সক্রিয়</span>${switchEl('active', u.active, me ? 'disabled' : '')}</div>
       <button class="btn sm" data-save>সেভ</button></div>
     <div class="m-row pw"><input name="newpw" placeholder="🔒 নতুন পাসওয়ার্ড" autocomplete="new-password" ${dis}><button class="btn sm ghost" data-pw ${dis}>বদলান</button></div>
@@ -778,7 +782,7 @@ pages.categories = async () => {
 const ROUTES = [
   [/^\/?$/, () => pages.dashboard()],
   [/^\/expenses$/, () => pages.expenses()],
-  [/^\/new$/, () => pages.form(null)],
+  [/^\/new$/, () => isViewer() ? ($app.innerHTML = '<div class="card"><h2>ভিউয়ার শুধু দেখতে পারবেন, খরচ যোগ করতে পারবেন না।</h2></div>') : pages.form(null)],
   [/^\/edit\/(\d+)$/, m => pages.form(Number(m[1]))],
   [/^\/password$/, () => pages.password()],
   [/^\/more$/, () => pages.more()],
@@ -801,16 +805,17 @@ const svgI = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>
 
 function renderNav(route) {
   const link = (href, text, cls = '') => `<a href="${href}" class="${cls} ${route === href.slice(1) ? 'on' : ''}">${text}</a>`;
-  document.getElementById('nav').innerHTML = link('#/', 'ড্যাশবোর্ড') + link('#/expenses', 'সব খরচ') + link('#/new', '+ খরচ যোগ', 'btn-nav') +
+  document.getElementById('nav').innerHTML = link('#/', 'ড্যাশবোর্ড') + link('#/expenses', 'সব খরচ') + (isViewer() ? '' : link('#/new', '+ খরচ যোগ', 'btn-nav')) +
     (isAdmin() ? link('#/reports', 'রিপোর্ট') + link('#/members', 'সদস্য') + link('#/categories', 'খাত') + link('#/deleted', 'মুছে ফেলা') + link('#/backup', 'ব্যাকআপ') : '');
-  document.getElementById('me-name').innerHTML = h(ME.full_name) + (isAdmin() ? ' <span class="tag">এডমিন</span>' : '');
+  document.getElementById('me-name').innerHTML = h(ME.full_name) + (isAdmin() || isViewer() ? ` <span class="tag">${roleName(ME.role)}</span>` : '');
   const tab = (href, icon, text, on) => `<a href="${href}" class="${on ? 'on' : ''}">${svgI(icon)}<span>${text}</span></a>`;
   const moreOn = ['/more', '/members', '/categories', '/password', '/deleted', '/backup'].includes(route);
   document.getElementById('tabbar').innerHTML =
     tab('#/', 'home', 'হোম', route === '/') + tab('#/expenses', 'list', 'খরচ', route === '/expenses') +
-    `<a href="#/new" class="tab-add ${route === '/new' ? 'on' : ''}" aria-label="খরচ যোগ">${svgI('plus')}</a>` +
+    (isViewer() ? '' : `<a href="#/new" class="tab-add ${route === '/new' ? 'on' : ''}" aria-label="খরচ যোগ">${svgI('plus')}</a>`) +
     (isAdmin() ? tab('#/reports', 'chart', 'রিপোর্ট', route === '/reports' || route === '/print') : tab('#/password', 'chart', 'পাসওয়ার্ড', route === '/password')) +
     tab('#/more', 'more', 'আরও', moreOn);
+  document.getElementById('tabbar').classList.toggle('four', isViewer());
 }
 
 pages.deleted = async () => {
@@ -900,7 +905,7 @@ const pushCardHtml = () => `<div class="push-card"><span class="more-ico">🔔</
 function pushBanner() {
   let dismissed = false;
   try { dismissed = localStorage.getItem('mtc-push-dismiss') === '1'; } catch (_) {}
-  if (dismissed || !PUSH.supported() || Notification.permission !== 'default' || document.querySelector('.push-card')) return;
+  if (isViewer() || dismissed || !PUSH.supported() || Notification.permission !== 'default' || document.querySelector('.push-card')) return;
   const d = document.createElement('div');
   d.className = 'push-banner';
   d.innerHTML = pushCardHtml() + '<button class="x" aria-label="বন্ধ">×</button>';
@@ -913,12 +918,12 @@ pages.more = async () => {
   const item = (href, ico, title, sub) => `<a class="more-item" href="${href}"><span class="more-ico">${ico}</span><span><b>${title}</b><small>${sub}</small></span><span class="chev">›</span></a>`;
   $app.innerHTML = `${flashHtml()}
   <div class="profile-card"><span class="avatar lg">${h((ME.full_name || '?').trim().charAt(0))}</span>
-    <div><b>${h(ME.full_name)}</b><small>${isAdmin() ? 'এডমিন' : 'সদস্য'} · ${h(CFG.COMPANY)}</small></div></div>
+    <div><b>${h(ME.full_name)}</b><small>${roleName(ME.role)} · ${h(CFG.COMPANY)}</small></div></div>
   <div class="more-list">
     ${isAdmin() ? item('#/reports', '📊', 'রিপোর্ট', 'দৈনিক/মাসিক Excel ও PDF') + item('#/members', '👥', 'সদস্য', 'সদস্য যোগ, পাসওয়ার্ড বদল') + item('#/categories', '🏷️', 'খাত', 'খাত যোগ, আইকন, বন্ধ করা') + item('#/deleted', '🗑️', 'মুছে ফেলা খরচ', 'কে কী মুছেছে, ফেরত আনুন') + item('#/backup', '🗄️', 'সম্পূর্ণ ব্যাকআপ', 'সব ডাটা, রসিদ ও Excel এক ZIP-এ') : ''}
     ${item('#/password', '🔑', 'পাসওয়ার্ড পরিবর্তন', 'নিজের পাসওয়ার্ড বদলান')}
   </div>
-  <div class="more-list">${pushCardHtml()}</div>
+  ${isViewer() ? '' : `<div class="more-list">${pushCardHtml()}</div>`}
   <button class="btn ghost full" id="lo">লগআউট</button>`;
   bindPushCard();
   document.getElementById('lo').onclick = () => document.getElementById('logout').click();

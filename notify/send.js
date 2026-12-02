@@ -55,10 +55,10 @@ function minutesUntilSend() {
     await new Promise(r => setTimeout(r, wait * 60000));
   }
 
-  const subs = await rest('GET', 'push_subscriptions?select=id,endpoint,p256dh,auth,profile:profiles(full_name,active)');
+  const subs = await rest('GET', 'push_subscriptions?select=id,endpoint,p256dh,auth,profile:profiles(full_name,active,role)');
   let sent = 0, removed = 0;
   for (const s of subs) {
-    if (!s.profile?.active) continue;
+    if (!s.profile?.active || s.profile.role === 'viewer') continue; // ভিউয়ারকে রিমাইন্ডার নয়
     const body = MESSAGE.replace('{name}', s.profile.full_name || '');
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },

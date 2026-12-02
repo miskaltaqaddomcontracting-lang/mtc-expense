@@ -366,3 +366,7 @@ input:focus,select:focus,textarea:focus{outline:none;background:#fff;border-colo
 .rep-card .bk-opt{display:flex;flex-direction:row;justify-content:flex-start;text-align:left;gap:10px;align-items:center;margin:0 0 12px;font-size:.92rem}
 .rep-card .bk-opt input{width:20px;height:20px;flex:none;margin:0;padding:0}
 #bk-st{margin-top:10px;min-height:1.2em}
+
+/* ---- viewer ---- */
+.badge.viewer{background:#efeafe;color:#5140b8}
+@media (max-width:760px){.tabbar.four:not(.hidden){grid-template-columns:repeat(4,1fr)}}

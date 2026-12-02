@@ -232,3 +232,19 @@ revoke all on function public.delete_expense(bigint) from public, anon;
 grant execute on function public.delete_expense(bigint) to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- ---------- ভিউয়ার (Viewer): শুধু দেখতে পারবে, খরচ যোগ/এডিট/মোছা কিছুই না ----------
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'member', 'viewer'));
+
+-- খরচ যোগ করতে পারবে শুধু সক্রিয় এডমিন ও সদস্য (ভিউয়ার না)
+create or replace function public.can_add_expense() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and active and role in ('admin', 'member'))
+$$;
+drop policy if exists "expenses insert" on public.expenses;
+create policy "expenses insert" on public.expenses for insert to authenticated
+  with check (public.can_add_expense() and user_id = auth.uid());
+drop policy if exists "receipts upload" on storage.objects;
+create policy "receipts upload" on storage.objects for insert to authenticated
+  with check (bucket_id = 'receipts' and public.can_add_expense() and (storage.foldername(name))[1] = auth.uid()::text);
