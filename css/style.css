@@ -384,12 +384,14 @@ input:focus,select:focus,textarea:focus{outline:none;background:#fff;border-colo
 @media print{.cat-page{break-before:page;margin:0;padding:0;border:0}.cat-page thead{display:table-header-group}.cat-page tr{break-inside:avoid}}
 
 /* নববর্ষের শুভেচ্ছা (১ থেকে ৭ জানুয়ারি) */
-.ny-card{position:relative;overflow:hidden;border-radius:20px;padding:18px 20px;margin-bottom:16px;color:#fff;background:#111c33;box-shadow:var(--shadow)}
-.ny-text{position:relative;max-width:min(66%,560px)}
-.ny-card h2{font-size:1.45rem;line-height:1.2;margin:0 0 6px}.ny-card h2 b{color:#f5c566;font-family:"Inter",sans-serif;font-weight:800}
-.ny-card p{margin:0 0 8px;font-size:.95rem}.ny-card small{color:#b6c1d6;font-size:.78rem}
-.ny-sky{position:absolute;right:0;top:0;height:100%;width:min(46%,260px)}
-.ny-burst{stroke-width:2.4;stroke-linecap:round;animation:ny-pop 1.1s ease-out 2 backwards}
-@keyframes ny-pop{from{transform:scale(.05);opacity:0}60%{opacity:1}to{transform:scale(1);opacity:1}}
-.ny-x{position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:none;color:#fff;font-size:1.4rem;cursor:pointer}
-@media (prefers-reduced-motion:reduce){.ny-burst{animation:none}}
+.ny-card{position:relative;overflow:hidden;border-radius:20px;padding:40px 20px 18px;margin-bottom:16px;text-align:center;background:#fff3d1;border:1px solid #f3dda0;box-shadow:var(--shadow)}
+.ny-flags{position:absolute;top:0;left:0;display:flex;gap:4px;border-top:3px solid #8a6a2a}
+.ny-flags i{flex:none;width:26px;height:24px;background:var(--c);clip-path:polygon(0 0,100% 0,50% 100%)}
+.ny-card h2{position:relative;margin:0 0 6px;line-height:1.05}
+.ny-card h2 span{display:block;font-size:1.3rem;color:#4a3a14}
+.ny-card h2 b{display:block;font:800 4rem/1.05 "Inter",sans-serif;letter-spacing:.02em}.ny-card h2 b i{font-style:normal;color:var(--c)}
+.ny-card p{position:relative;margin:0 auto 6px;max-width:520px;color:#3d3216;font-size:.98rem}.ny-card small{position:relative;color:#75602a;font-size:.8rem}
+.ny-confetti i{position:absolute;top:-14px;width:7px;height:12px;border-radius:2px;background:var(--c);opacity:0;animation:ny-fall 3.2s linear 2}
+@keyframes ny-fall{0%{transform:translateY(0) rotate(var(--r));opacity:.9}80%{opacity:.7}100%{transform:translateY(270px) rotate(calc(var(--r) + 360deg));opacity:0}}
+.ny-x{position:absolute;top:22px;right:0;width:44px;height:44px;border:0;background:none;color:#5c4a1c;font-size:1.4rem;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.ny-confetti{display:none}}

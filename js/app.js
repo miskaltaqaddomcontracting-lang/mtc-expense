@@ -166,13 +166,14 @@ function newYearCard(firstName) {
   const [y, m, d] = today().split('-');
   if (m !== '01' || +d > NEW_YEAR_DAYS) return '';
   try { if (localStorage.getItem('mtc-ny-dismiss') === y) return ''; } catch (_) {}
-  const burst = (x, yy, r, color, delay) => `<g transform="translate(${x} ${yy})"><g class="ny-burst" style="animation-delay:${delay}s" stroke="${color}">${
-    Array.from({ length: 12 }, (_, i) => `<line x1="0" y1="${-r * .35}" x2="0" y2="${-r}" transform="rotate(${i * 30})"/>`).join('')}</g></g>`;
+  const C = ['#d9342b', '#1f5f8b', '#1d8a4e', '#eda100'];
+  const flags = Array.from({ length: 40 }, (_, i) => `<i style="--c:${C[i % 4]}"></i>`).join('');
+  const confetti = Array.from({ length: 18 }, (_, i) => `<i style="--c:${C[i % 4]};left:${(i * 37 + 4) % 100}%;animation-delay:${(i * 7 % 18) / 10}s;--r:${i * 47 % 180}deg"></i>`).join('');
   return `<section class="ny-card" id="ny" data-year="${y}">
-    <svg class="ny-sky" viewBox="0 0 200 130" aria-hidden="true">${burst(135, 48, 34, '#f5c566', 0)}${burst(80, 34, 18, '#7fc4ff', .35)}${burst(172, 98, 20, '#ff9d8a', .7)}</svg>
-    <div class="ny-text"><h2>Happy New Year <b>${y}</b></h2>
-      <p>${h(firstName)}, আপনাকে ইংরেজি নববর্ষের শুভেচ্ছা। নতুন বছর সবার ভালো কাটুক।</p>
-      <small>${h(CFG.COMPANY)}</small></div>
+    <div class="ny-flags" aria-hidden="true">${flags}</div><div class="ny-confetti" aria-hidden="true">${confetti}</div>
+    <h2><span>Happy New Year</span><b>${[...y].map((n, i) => `<i style="--c:${C[i]}">${n}</i>`).join('')}</b></h2>
+    <p>${h(firstName)}, আপনাকে ইংরেজি নববর্ষের শুভেচ্ছা। নতুন বছর সবার ভালো কাটুক।</p>
+    <small>${h(CFG.COMPANY)}</small>
     <button class="ny-x" aria-label="শুভেচ্ছা বন্ধ করুন">×</button>
   </section>`;
 }
