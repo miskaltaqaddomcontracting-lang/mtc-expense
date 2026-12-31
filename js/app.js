@@ -464,9 +464,15 @@ function reportFilter(q) {
   const d = isDate(q.get('date')) ? q.get('date') : today();
   return { type: 'day', f: { date: d }, label: `দৈনিক রিপোর্ট: ${d}`, slug: `day-${d}` };
 }
+// ফাইলের নামে যেসব চিহ্ন চলে না সেগুলো বাদ দেয়
+const fileSafe = s => String(s).replace(/[\\/:*?"<>|#%\s]+/g, '-').replace(/^-+|-+$/g, '');
 async function reportData(q) {
   const r = reportFilter(q);
-  if (q.get('category')) r.f.categoryId = q.get('category');
+  if (q.get('category')) {
+    r.f.categoryId = q.get('category');
+    const c = (await api.categories()).find(x => String(x.id) === r.f.categoryId);
+    if (c) { r.label += ` · খাত: ${c.name}`; r.slug = `${fileSafe(c.name)}-${r.slug}`; }
+  }
   r.rows = (await api.expenses(r.f)).reverse();
   r.total = total(r.rows);
   r.byCategory = sumBy(r.rows, catName);
@@ -486,6 +492,16 @@ pages.reports = async () => {
     ${card('🗓️', '#1baf7a', 'মাসিক রিপোর্ট', 'পুরো মাসের হিসাব', `<input type="hidden" name="type" value="month"><label class="field"><span>মাস</span><input type="month" name="month" value="${thisMonth()}" required></label>`)}
     ${card('📆', '#6250d6', 'নির্দিষ্ট সময়', 'যেকোনো তারিখ থেকে তারিখ', `<input type="hidden" name="type" value="range"><div class="two"><label class="field"><span>শুরু</span><input type="date" name="from" value="${thisMonth()}-01" required></label><label class="field"><span>শেষ</span><input type="date" name="to" value="${today()}" required></label></div>`)}
   </div>
+  <section class="rep-card cat-dl" style="--c:#eb6834">
+    <div class="rep-head"><span class="rep-ico">🏷️</span><div><b>খাত অনুযায়ী ডাউনলোড</b><small>প্রতিটি খাতের খরচ আলাদা আলাদা ফাইলে</small></div></div>
+    <div class="cat-dl-pick">
+      <label class="field"><span>শুরু</span><input type="date" id="cd-from"></label>
+      <label class="field"><span>শেষ</span><input type="date" id="cd-to"></label>
+      <button type="button" class="btn ghost" data-month="0">এই মাস</button>
+      <button type="button" class="btn ghost" data-month="-1">গত মাস</button>
+    </div>
+    <div id="cd-list"></div>
+  </section>
   <div class="tip-box">💡 Excel ফাইলে সব খরচ, খাত অনুযায়ী, দিন অনুযায়ী ও সদস্য অনুযায়ী আলাদা শিট থাকবে। PDF চাপলে রিপোর্ট খুলবে, সেখান থেকে "PDF হিসেবে সেভ করুন" চাপুন।</div>`;
   $app.querySelectorAll('form').forEach(form => form.onsubmit = async ev => {
     ev.preventDefault();
@@ -495,9 +511,65 @@ pages.reports = async () => {
     if (out === 'pdf') return go('#/print?' + q);
     try { await downloadExcel(await reportData(q)); } catch (e) { alert(errText(e)); }
   });
+  await bindCatDownload(cats);
 };
 
-async function downloadExcel(r) {
+// রিপোর্ট পাতার "খাত অনুযায়ী ডাউনলোড" অংশ: বাছাই করা সময়ে যেসব খাতে খরচ আছে তার তালিকা
+async function bindCatDownload(cats) {
+  const from = document.getElementById('cd-from'), to = document.getElementById('cd-to'), box = document.getElementById('cd-list');
+  const C = h(CFG.CURRENCY);
+  let turn = 0; // দ্রুত তারিখ বদলালে পুরোনো উত্তর যেন নতুনটাকে ঢেকে না দেয়
+  const setMonth = m => { from.value = `${m}-01`; to.value = `${m}-${daysInMonth(m)}`; };
+  const load = async () => {
+    const my = ++turn, f = { from: from.value, to: to.value };
+    if (!isDate(f.from) || !isDate(f.to) || f.from > f.to) { box.innerHTML = '<p class="muted">শুরু ও শেষের তারিখ ঠিক করে দিন।</p>'; return; }
+    history.replaceState(null, '', `#/reports?from=${f.from}&to=${f.to}`); // PDF দেখে ফিরে এলে একই তারিখ থাকে
+    box.innerHTML = '<p class="muted">লোড হচ্ছে…</p>';
+    let rows;
+    try { rows = (await api.expenses(f)).reverse(); }
+    catch (e) { if (my === turn) box.innerHTML = `<div class="flash err">${h(errText(e))}</div>`; return; }
+    if (my !== turn) return;
+    const groups = cats.map(c => ({ c, rows: rows.filter(r => r.category_id === c.id) })).filter(g => g.rows.length)
+      .map(g => ({ ...g, total: total(g.rows) })).sort((a, b) => b.total - a.total);
+    if (!groups.length) { box.innerHTML = '<p class="muted">এই সময়ে কোনো খরচ নেই।</p>'; return; }
+    box.innerHTML = `<ul class="cat-dl-list">${groups.map(({ c, rows, total }) => `<li>
+        <span class="r-ico" style="--c:${catColor(cats, c.id)}">${h(catIcon(c))}</span>
+        <div class="cat-dl-mid"><b>${h(c.name)}</b><span>${money(total)} ${C} · ${rows.length}টি এন্ট্রি</span></div>
+        <div class="cat-dl-btns"><button class="btn sm xl-btn" data-xl="${c.id}" aria-label="${h(c.name)} Excel">⬇ Excel</button>
+          <a class="btn sm pdf-btn" href="#/print?type=range&from=${f.from}&to=${f.to}&category=${c.id}" aria-label="${h(c.name)} PDF">📄 PDF</a></div></li>`).join('')}</ul>
+      <button class="btn full" id="cd-all">⬇ সব খাত এক Excel-এ (প্রতি খাতের আলাদা শিট)</button>`;
+    const run = (btn, job) => btn.onclick = async () => {
+      btn.disabled = true;
+      try { await job(); } catch (e) { alert(errText(e)); }
+      btn.disabled = false;
+    };
+    box.querySelectorAll('[data-xl]').forEach(b => run(b, async () =>
+      downloadExcel(await reportData(new URLSearchParams({ type: 'range', ...f, category: b.dataset.xl })))));
+    run(document.getElementById('cd-all'), () => downloadAllCats(f, groups));
+  };
+  from.onchange = to.onchange = load;
+  document.querySelectorAll('.cat-dl [data-month]').forEach(b => b.onclick = () => { setMonth(shiftMonth(thisMonth(), Number(b.dataset.month))); return load(); });
+  const q = params();
+  if (isDate(q.get('from')) && isDate(q.get('to'))) { from.value = q.get('from'); to.value = q.get('to'); } else setMonth(thisMonth());
+  await load();
+}
+
+// Excel শিটের নাম: সর্বোচ্চ ৩১ অক্ষর, কিছু চিহ্ন চলে না, একই নাম দুইবার চলে না
+function sheetName(wb, name) {
+  const base = String(name).replace(/[\\/:*?[\]]/g, ' ').replace(/^[\s']+|[\s']+$/g, '') || 'Category';
+  const used = new Set(wb.worksheets.map(w => w.name.toLowerCase()));
+  let out = base.slice(0, 31);
+  for (let i = 2; used.has(out.toLowerCase()) || out.toLowerCase() === 'history'; i++) out = `${base.slice(0, 26)} (${i})`;
+  return out;
+}
+function downloadAllCats(f, groups) {
+  const label = `রিপোর্ট: ${f.from} থেকে ${f.to}`, x = excelBook();
+  x.sumSheet('All Categories', `${label} — সব খাত`, 'খাত', groups.map(g => ({ name: g.c.name, total: g.total })), total(groups.flatMap(g => g.rows)));
+  groups.forEach(g => x.rowSheet(sheetName(x.wb, g.c.name), `${label} · খাত: ${g.c.name}`, g.rows, g.total));
+  return x.save(`all-categories-${f.from}_to_${f.to}`);
+}
+
+function excelBook() {
   const wb = new ExcelJS.Workbook();
   wb.creator = CFG.COMPANY;
   const head = (ws, title, cols) => {
@@ -509,31 +581,43 @@ async function downloadExcel(r) {
     hr.font = { bold: true, color: { argb: 'FFFFFFFF' } };
     hr.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F5F8B' } }; });
   };
-  const ws = wb.addWorksheet('Expenses');
-  head(ws, r.label, [
-    { header: 'Date / তারিখ', key: 'date', width: 14 },
-    { header: 'Category / খাত', key: 'cat', width: 28 },
-    { header: 'Description / বিবরণ', key: 'desc', width: 40 },
-    { header: 'Entered by / যিনি দিয়েছেন', key: 'user', width: 22 },
-    { header: `Amount (${CFG.CURRENCY})`, key: 'amount', width: 16 },
-  ]);
-  r.rows.forEach(x => ws.addRow({ date: x.expense_date, cat: catName(x), desc: x.description, user: userName(x), amount: Number(x.amount) }));
-  ws.addRow({ desc: 'TOTAL / মোট', amount: r.total }).font = { bold: true };
-  ws.getColumn('amount').numFmt = '#,##0.00';
-  const sheet = (name, title, list) => {
+  const rowSheet = (name, title, rows, sum) => {
+    const ws = wb.addWorksheet(name);
+    head(ws, title, [
+      { header: 'Date / তারিখ', key: 'date', width: 14 },
+      { header: 'Category / খাত', key: 'cat', width: 28 },
+      { header: 'Description / বিবরণ', key: 'desc', width: 40 },
+      { header: 'Entered by / যিনি দিয়েছেন', key: 'user', width: 22 },
+      { header: `Amount (${CFG.CURRENCY})`, key: 'amount', width: 16 },
+    ]);
+    rows.forEach(x => ws.addRow({ date: x.expense_date, cat: catName(x), desc: x.description, user: userName(x), amount: Number(x.amount) }));
+    ws.addRow({ desc: 'TOTAL / মোট', amount: sum }).font = { bold: true };
+    ws.getColumn('amount').numFmt = '#,##0.00';
+  };
+  const sumSheet = (name, title, col, list, sum) => {
     const s = wb.addWorksheet(name);
-    head(s, `${r.label} — ${title}`, [{ header: title, key: 'name', width: 32 }, { header: `Total (${CFG.CURRENCY})`, key: 'total', width: 18 }]);
+    head(s, title, [{ header: col, key: 'name', width: 32 }, { header: `Total (${CFG.CURRENCY})`, key: 'total', width: 18 }]);
     list.forEach(x => s.addRow(x));
-    s.addRow({ name: 'TOTAL / মোট', total: r.total }).font = { bold: true };
+    s.addRow({ name: 'TOTAL / মোট', total: sum }).font = { bold: true };
     s.getColumn('total').numFmt = '#,##0.00';
   };
+  const save = async slug => {
+    const blob = new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `MTC-expenses-${slug}.xlsx` });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  return { wb, rowSheet, sumSheet, save };
+}
+
+async function downloadExcel(r) {
+  const x = excelBook();
+  const sheet = (name, col, list) => x.sumSheet(name, `${r.label} — ${col}`, col, list, r.total);
+  x.rowSheet('Expenses', r.label, r.rows, r.total);
   sheet('By Category', 'খাত অনুযায়ী', r.byCategory);
   if (r.type !== 'day') sheet('By Day', 'দিন অনুযায়ী', r.byDate);
   sheet('By Member', 'সদস্য অনুযায়ী', r.byUser);
-  const blob = new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `MTC-expenses-${r.slug}.xlsx` });
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  await x.save(r.slug);
 }
 
 // ---------- সম্পূর্ণ ব্যাকআপ (শুধু এডমিন) ----------
@@ -666,7 +750,7 @@ pages.print = async () => {
     ${list.map(c => `<tr><td>${h(c.name)}</td><td class="r">${money(c.total)}</td></tr>`).join('')}
     <tr class="tot"><td>মোট</td><td class="r">${money(r.total)}</td></tr></tbody></table>`;
   $app.innerHTML = `<div class="noprint row"><button class="btn" onclick="window.print()">PDF হিসেবে সেভ / প্রিন্ট করুন</button>
-      <button class="btn ghost" id="xl">Excel ডাউনলোড</button><a href="#/reports">← রিপোর্ট পাতা</a></div>
+      <button class="btn ghost" id="xl">Excel ডাউনলোড</button><a href="#/reports${r.type === 'range' ? `?from=${r.f.from}&to=${r.f.to}` : ''}">← রিপোর্ট পাতা</a></div>
     <header class="phead"><img class="logo-img" src="icons/logo.png" alt="MTC"><div><h1>${h(CFG.COMPANY)}</h1><h2>${h(r.label)}</h2>
       <p class="muted">মোট খরচ: <b>${money(r.total)} ${C}</b> · ${r.rows.length}টি এন্ট্রি</p></div></header>
     ${sumTable('খাত অনুযায়ী সারাংশ', 'খাত', r.byCategory)}
@@ -677,6 +761,7 @@ pages.print = async () => {
     <tr class="tot"><td colspan="4">মোট</td><td class="r">${money(r.total)}</td></tr></tbody></table>
     <div class="sign"><div>প্রস্তুতকারী</div><div>অনুমোদনকারী</div></div>`;
   document.getElementById('xl').onclick = () => downloadExcel(r);
+  document.title = `MTC-expenses-${r.slug}`; // PDF সেভ করলে ফাইলের নাম এটাই হয়
 };
 
 // ---------- এডমিন: সদস্য ও খাত ----------
@@ -932,6 +1017,7 @@ pages.more = async () => {
 async function render() {
   if (!ME) return;
   const route = (location.hash.slice(1) || '/').split('?')[0] || '/';
+  document.title = 'MTC খরচ হিসাব';
   renderNav(route);
   for (const [re, fn, adminOnly] of ROUTES) {
     const m = route.match(re);

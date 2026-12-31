@@ -50,7 +50,16 @@
         const ids = (f.catIds || []).filter(Number.isInteger);
         q = q.or(`description.ilike.${t}` + (ids.length ? `,category_id.in.(${ids.join(',')})` : ''));
       }
-      const res = await q.order('expense_date', { ascending: false }).order('id', { ascending: false }).limit(10000);
+      q = q.order('expense_date', { ascending: false }).order('id', { ascending: false });
+      // Supabase একবারে সর্বোচ্চ ১০০০ সারি দেয়, তাই ধাপে ধাপে সব আনা হয় (না হলে মোট কম দেখাবে)
+      const rows = [];
+      let res;
+      for (let at = 0; ; at += 1000) {
+        res = await q.range(at, at + 999);
+        if (res.error) break;
+        rows.push(...res.data);
+        if (res.data.length < 1000) return rows;
+      }
       // deleted-history.sql এখনো চালানো না হলে আগের মতো চলবে
       if (res.error && !noSoftDelete && /deleted_at/.test(res.error.message)) { noSoftDelete = true; return this.expenses(f); }
       return must(res);
