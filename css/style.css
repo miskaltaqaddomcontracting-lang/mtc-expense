@@ -382,3 +382,16 @@ input:focus,select:focus,textarea:focus{outline:none;background:#fff;border-colo
 .cat-dl-all b{display:block}.cat-dl-all small{display:block;color:var(--muted);margin-bottom:10px}.cat-dl-all .btn{text-align:center}
 .cat-page{margin-top:36px;padding-top:20px;border-top:2px dashed var(--line)}
 @media print{.cat-page{break-before:page;margin:0;padding:0;border:0}.cat-page thead{display:table-header-group}.cat-page tr{break-inside:avoid}}
+
+/* নববর্ষের শুভেচ্ছা (১ থেকে ৭ জানুয়ারি) */
+.ny-card{position:relative;overflow:hidden;border-radius:20px;padding:40px 20px 18px;margin-bottom:16px;text-align:center;background:#fff3d1;border:1px solid #f3dda0;box-shadow:var(--shadow)}
+.ny-flags{position:absolute;top:0;left:0;display:flex;gap:4px;border-top:3px solid #8a6a2a}
+.ny-flags i{flex:none;width:26px;height:24px;background:var(--c);clip-path:polygon(0 0,100% 0,50% 100%)}
+.ny-card h2{position:relative;margin:0 0 6px;line-height:1.05}
+.ny-card h2 span{display:block;font-size:1.3rem;color:#4a3a14}
+.ny-card h2 b{display:block;font:800 4rem/1.05 "Inter",sans-serif;letter-spacing:.02em}.ny-card h2 b i{font-style:normal;color:var(--c)}
+.ny-card p{position:relative;margin:0 auto 6px;max-width:520px;color:#3d3216;font-size:.98rem}.ny-card small{position:relative;color:#75602a;font-size:.8rem}
+.ny-confetti i{position:absolute;top:-14px;width:7px;height:12px;border-radius:2px;background:var(--c);opacity:0;animation:ny-fall 3.2s linear 2}
+@keyframes ny-fall{0%{transform:translateY(0) rotate(var(--r));opacity:.9}80%{opacity:.7}100%{transform:translateY(270px) rotate(calc(var(--r) + 360deg));opacity:0}}
+.ny-x{position:absolute;top:22px;right:0;width:44px;height:44px;border:0;background:none;color:#5c4a1c;font-size:1.4rem;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.ny-confetti{display:none}}
