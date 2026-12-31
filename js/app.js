@@ -537,7 +537,9 @@ async function bindCatDownload(cats) {
         <div class="cat-dl-mid"><b>${h(c.name)}</b><span>${money(total)} ${C} · ${rows.length}টি এন্ট্রি</span></div>
         <div class="cat-dl-btns"><button class="btn sm xl-btn" data-xl="${c.id}" aria-label="${h(c.name)} Excel">⬇ Excel</button>
           <a class="btn sm pdf-btn" href="#/print?type=range&from=${f.from}&to=${f.to}&category=${c.id}" aria-label="${h(c.name)} PDF">📄 PDF</a></div></li>`).join('')}</ul>
-      <button class="btn full" id="cd-all">⬇ সব খাত এক Excel-এ (প্রতি খাতের আলাদা শিট)</button>`;
+      <div class="cat-dl-all"><b>এক ক্লিকে সব খাত</b><small>প্রতিটি খাত আলাদা পাতায় (PDF) বা আলাদা শিটে (Excel)</small>
+        <div class="rep-btns"><button class="btn xl-btn" id="cd-all">⬇ সব খাত Excel</button>
+          <a class="btn pdf-btn" id="cd-all-pdf" href="#/print?type=range&from=${f.from}&to=${f.to}&split=1">📄 সব খাত PDF</a></div></div>`;
     const run = (btn, job) => btn.onclick = async () => {
       btn.disabled = true;
       try { await job(); } catch (e) { alert(errText(e)); }
@@ -746,22 +748,35 @@ pages.print = async () => {
   const q = params();
   const r = await reportData(q);
   const C = h(CFG.CURRENCY);
+  const split = q.get('split') === '1'; // এক PDF-এ সব খাত, প্রতিটি আলাদা পাতায়
   const sumTable = (title, label, list) => `<h3>${title}</h3><table><thead><tr><th>${label}</th><th class="r">মোট (${C})</th></tr></thead><tbody>
     ${list.map(c => `<tr><td>${h(c.name)}</td><td class="r">${money(c.total)}</td></tr>`).join('')}
     <tr class="tot"><td>মোট</td><td class="r">${money(r.total)}</td></tr></tbody></table>`;
+  const rowTable = (rows, sum, withCat) => `<table><thead><tr><th>তারিখ</th>${withCat ? '<th>খাত</th>' : ''}<th>বিবরণ</th><th>যিনি দিয়েছেন</th><th class="r">টাকা (${C})</th></tr></thead><tbody>
+    ${rows.map(x => `<tr><td class="nw">${x.expense_date}</td>${withCat ? `<td>${h(catName(x))}</td>` : ''}<td>${h(x.description)}</td><td>${h(userName(x))}</td><td class="r">${money(x.amount)}</td></tr>`).join('')
+      || `<tr><td colspan="${withCat ? 5 : 4}" class="muted">কোনো খরচ নেই।</td></tr>`}
+    <tr class="tot"><td colspan="${withCat ? 4 : 3}">মোট</td><td class="r">${money(sum)}</td></tr></tbody></table>`;
+  const catPages = split ? [...new Set(r.rows.map(x => x.category_id))]
+    .map(id => { const rows = r.rows.filter(x => x.category_id === id); return { name: catName(rows[0]), rows, total: total(rows) }; })
+    .sort((a, b) => b.total - a.total)
+    .map(g => `<section class="cat-page"><header class="phead"><img class="logo-img" src="icons/logo.png" alt="MTC"><div><h1>খাত: ${h(g.name)}</h1><h2>${h(r.label)}</h2>
+      <p class="muted">মোট খরচ: <b>${money(g.total)} ${C}</b> · ${g.rows.length}টি এন্ট্রি</p></div></header>${rowTable(g.rows, g.total, false)}</section>`).join('') : '';
+  if (split) r.slug = `all-categories-${r.slug}`;
   $app.innerHTML = `<div class="noprint row"><button class="btn" onclick="window.print()">PDF হিসেবে সেভ / প্রিন্ট করুন</button>
       <button class="btn ghost" id="xl">Excel ডাউনলোড</button><a href="#/reports${r.type === 'range' ? `?from=${r.f.from}&to=${r.f.to}` : ''}">← রিপোর্ট পাতা</a></div>
     <header class="phead"><img class="logo-img" src="icons/logo.png" alt="MTC"><div><h1>${h(CFG.COMPANY)}</h1><h2>${h(r.label)}</h2>
       <p class="muted">মোট খরচ: <b>${money(r.total)} ${C}</b> · ${r.rows.length}টি এন্ট্রি</p></div></header>
     ${sumTable('খাত অনুযায়ী সারাংশ', 'খাত', r.byCategory)}
-    ${r.type !== 'day' && r.byDate.length ? sumTable('দিন অনুযায়ী সারাংশ', 'তারিখ', r.byDate) : ''}
-    <h3>বিস্তারিত খরচ</h3><table><thead><tr><th>তারিখ</th><th>খাত</th><th>বিবরণ</th><th>যিনি দিয়েছেন</th><th class="r">টাকা (${C})</th></tr></thead><tbody>
-    ${r.rows.map(x => `<tr><td class="nw">${x.expense_date}</td><td>${h(catName(x))}</td><td>${h(x.description)}</td><td>${h(userName(x))}</td><td class="r">${money(x.amount)}</td></tr>`).join('')
-      || '<tr><td colspan="5" class="muted">কোনো খরচ নেই।</td></tr>'}
-    <tr class="tot"><td colspan="4">মোট</td><td class="r">${money(r.total)}</td></tr></tbody></table>
-    <div class="sign"><div>প্রস্তুতকারী</div><div>অনুমোদনকারী</div></div>`;
+    ${!split && r.type !== 'day' && r.byDate.length ? sumTable('দিন অনুযায়ী সারাংশ', 'তারিখ', r.byDate) : ''}
+    ${split ? '' : `<h3>বিস্তারিত খরচ</h3>${rowTable(r.rows, r.total, true)}`}
+    <div class="sign"><div>প্রস্তুতকারী</div><div>অনুমোদনকারী</div></div>${catPages}`;
   document.getElementById('xl').onclick = () => downloadExcel(r);
   document.title = `MTC-expenses-${r.slug}`; // PDF সেভ করলে ফাইলের নাম এটাই হয়
+  if (split && r.rows.length) { // এক ক্লিকেই সেভের জানালা খোলে; লোগো আর ফন্ট আসা পর্যন্ত একটু অপেক্ষা
+    const here = location.hash;
+    const ready = [document.fonts?.ready, ...[...$app.querySelectorAll('img')].map(i => i.decode().catch(() => {}))];
+    Promise.race([Promise.all(ready), new Promise(ok => setTimeout(ok, 3000))]).then(() => { if (location.hash === here) window.print(); });
+  }
 };
 
 // ---------- এডমিন: সদস্য ও খাত ----------
