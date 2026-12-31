@@ -160,6 +160,27 @@ const greeting = () => {
   return hr < 5 ? 'শুভ রাত্রি' : hr < 12 ? 'শুভ সকাল' : hr < 16 ? 'শুভ দুপুর' : hr < 18 ? 'শুভ বিকাল' : hr < 21 ? 'শুভ সন্ধ্যা' : 'শুভ রাত্রি';
 };
 
+// নববর্ষের শুভেচ্ছা: প্রতি বছর ১ থেকে ৭ জানুয়ারি হোম পাতায় নিজে থেকে দেখায়, × চাপলে সেই বছর আর আসে না
+const NEW_YEAR_DAYS = 7;
+function newYearCard(firstName) {
+  const [y, m, d] = today().split('-');
+  if (m !== '01' || +d > NEW_YEAR_DAYS) return '';
+  try { if (localStorage.getItem('mtc-ny-dismiss') === y) return ''; } catch (_) {}
+  const burst = (x, yy, r, color, delay) => `<g transform="translate(${x} ${yy})"><g class="ny-burst" style="animation-delay:${delay}s" stroke="${color}">${
+    Array.from({ length: 12 }, (_, i) => `<line x1="0" y1="${-r * .35}" x2="0" y2="${-r}" transform="rotate(${i * 30})"/>`).join('')}</g></g>`;
+  return `<section class="ny-card" id="ny" data-year="${y}">
+    <svg class="ny-sky" viewBox="0 0 200 130" aria-hidden="true">${burst(135, 48, 34, '#f5c566', 0)}${burst(80, 34, 18, '#7fc4ff', .35)}${burst(172, 98, 20, '#ff9d8a', .7)}</svg>
+    <div class="ny-text"><h2>Happy New Year <b>${y}</b></h2>
+      <p>${h(firstName)}, আপনাকে ইংরেজি নববর্ষের শুভেচ্ছা। নতুন বছর সবার ভালো কাটুক।</p>
+      <small>${h(CFG.COMPANY)}</small></div>
+    <button class="ny-x" aria-label="শুভেচ্ছা বন্ধ করুন">×</button>
+  </section>`;
+}
+function bindNewYear() {
+  const card = document.getElementById('ny');
+  if (card) card.querySelector('.ny-x').onclick = () => { try { localStorage.setItem('mtc-ny-dismiss', card.dataset.year); } catch (_) {} card.remove(); };
+}
+
 pages.dashboard = async () => {
   const p = params();
   const month = isMonth(p.get('month')) ? p.get('month') : thisMonth();
@@ -207,6 +228,7 @@ pages.dashboard = async () => {
     </div>
   </div>
 
+  ${newYearCard(firstName)}
   <section class="hero">
     <div class="hero-top">
       <div>
@@ -279,6 +301,7 @@ pages.dashboard = async () => {
     </section>
   </div>`;
   document.getElementById('m').onchange = e => e.target.value && go('#/?month=' + e.target.value);
+  bindNewYear();
   $app.querySelectorAll('.hit').forEach(g => g.addEventListener('click', () => go(g.dataset.href)));
   bindTips();
 };

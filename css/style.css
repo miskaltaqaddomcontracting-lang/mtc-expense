@@ -382,3 +382,14 @@ input:focus,select:focus,textarea:focus{outline:none;background:#fff;border-colo
 .cat-dl-all b{display:block}.cat-dl-all small{display:block;color:var(--muted);margin-bottom:10px}.cat-dl-all .btn{text-align:center}
 .cat-page{margin-top:36px;padding-top:20px;border-top:2px dashed var(--line)}
 @media print{.cat-page{break-before:page;margin:0;padding:0;border:0}.cat-page thead{display:table-header-group}.cat-page tr{break-inside:avoid}}
+
+/* নববর্ষের শুভেচ্ছা (১ থেকে ৭ জানুয়ারি) */
+.ny-card{position:relative;overflow:hidden;border-radius:20px;padding:18px 20px;margin-bottom:16px;color:#fff;background:#111c33;box-shadow:var(--shadow)}
+.ny-text{position:relative;max-width:min(66%,560px)}
+.ny-card h2{font-size:1.45rem;line-height:1.2;margin:0 0 6px}.ny-card h2 b{color:#f5c566;font-family:"Inter",sans-serif;font-weight:800}
+.ny-card p{margin:0 0 8px;font-size:.95rem}.ny-card small{color:#b6c1d6;font-size:.78rem}
+.ny-sky{position:absolute;right:0;top:0;height:100%;width:min(46%,260px)}
+.ny-burst{stroke-width:2.4;stroke-linecap:round;animation:ny-pop 1.1s ease-out 2 backwards}
+@keyframes ny-pop{from{transform:scale(.05);opacity:0}60%{opacity:1}to{transform:scale(1);opacity:1}}
+.ny-x{position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:none;color:#fff;font-size:1.4rem;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.ny-burst{animation:none}}
