@@ -69,7 +69,7 @@ tr.tot td{font-weight:700;background:#fafbfc}
 .loading{padding:60px 0;text-align:center;color:var(--muted)}
 .note{background:var(--brand2);border-radius:10px;padding:12px 14px;font-size:.93rem}
 .note code{background:#fff;padding:1px 5px;border-radius:4px}
-@media print{.top,.flash{display:none!important}main.wrap{padding:0;max-width:none}body{background:#fff}}
+@media print{.top,.flash,.tabbar,.tip,.push-banner,.noprint{display:none!important}main.wrap,body.authed main.wrap{padding:0;max-width:none}body{background:#fff}}
 
 /* ===== নতুন ড্যাশবোর্ড ===== */
 .dash-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:18px}
